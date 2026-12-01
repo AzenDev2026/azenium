@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 
 from . import APP_NAME, APP_VERSION, HOMEPAGE
 from . import config, profile, theme
-from .browser_tab import BrowserTab, resolve_url
+
 from .settings_dialog import SettingsDialog
 from .tabbar import BrowserTabBar
 
@@ -33,8 +33,10 @@ class BrowserWindow(QMainWindow):
         super().__init__()
         self.cfg = config.load()
         self._urlbar_editing = False  # 用户正在地址栏里输入时，不覆盖文本
-        # 持久化 profile：cookie（登录状态）和缓存都存到磁盘，重启后仍然有效
-        self.profile = profile.create_profile(self)
+        # 持久化 profile：cookie（登录状态）和缓存都存到磁盘，重启后仍然有效。
+        # 但 QWebEngineProfile 的构造要 ~180 ms，所以推迟到第一次开标签页再建，
+        # 让窗口本身先秒开（Chrome 也是先出框、再填内容）。
+        self.profile = None
 
         self.setWindowTitle(f"{APP_NAME} {APP_VERSION}")
         self.resize(1200, 780)
@@ -66,8 +68,19 @@ class BrowserWindow(QMainWindow):
         self._setup_shortcuts()
         self._apply_theme()
 
-        # 启动时打开一个新标签页（默认 https://azen.dev/search）
-        self._new_tab()
+        # 启动顺序：窗口先出来，首标签页放到下一轮事件循环。
+        # QWebEngineView + 渲染进程初始化要 ~300 ms，放在 show() 之后能让
+        # 窗口“立刻”出现，网页区先由主题底色占位（Chrome 也是这个套路）。
+        QTimer.singleShot(0, self._create_first_tab)
+
+    def _ensure_profile(self):
+        if self.profile is None:
+            self.profile = profile.create_profile(self)
+        return self.profile
+
+    def _create_first_tab(self) -> None:
+        if self.stack.count() == 0:
+            self._new_tab()
 
     # ==================================================================
     # 工具栏
@@ -148,7 +161,11 @@ class BrowserWindow(QMainWindow):
         注意：QToolButton.clicked / QAction.triggered 会传布尔参数
         （False），这里用 falsy 归一化——False、None、空串都走默认页。
         """
-        tab = BrowserTab(self.profile, self.stack)
+        # 延迟到第一次开标签页才 import QtWebEngine：它初始化要 ~200 ms，
+        # 放到窗口显示之后，启动时窗口能先“唰”地出来。
+        from .browser_tab import BrowserTab
+
+        tab = BrowserTab(self._ensure_profile(), self.stack, theme.window_bg(self.cfg["theme"]))
         self.stack.addWidget(tab)
         index = self.tab_bar.addTab("新标签页")
         self.tab_bar.setCurrentIndex(index)
@@ -248,6 +265,8 @@ class BrowserWindow(QMainWindow):
         self._urlbar_editing = True
 
     def _navigate(self):
+        from .browser_tab import resolve_url
+
         view = self._current_view()
         if view is None:
             return
@@ -316,7 +335,7 @@ class BrowserWindow(QMainWindow):
     # 设置与主题
     # ==================================================================
     def _open_settings(self):
-        dialog = SettingsDialog(self.cfg, self, self.profile)
+        dialog = SettingsDialog(self.cfg, self, self._ensure_profile())
         if dialog.exec() == SettingsDialog.DialogCode.Accepted:
             self.cfg = dialog.result_config()
             config.save(self.cfg)
@@ -327,7 +346,16 @@ class BrowserWindow(QMainWindow):
         theme.apply_palette(app, self.cfg["theme"])
         qss = theme.build_qss(self.cfg["style"], self.cfg["theme"], self.cfg["font_size"])
         app.setStyleSheet(qss)
+        # 网页底色跟着主题走，切浅色/深色时不会留一块旧颜色的白/黑底
+        self._apply_page_background()
         self._reload_newtab_tabs()
+
+    def _apply_page_background(self):
+        color = theme.window_bg(self.cfg["theme"])
+        for i in range(self.stack.count()):
+            tab = self.stack.widget(i)
+            if tab is not None:
+                tab.set_background(color)
 
     def _reload_newtab_tabs(self):
         """主题切换后，刷新仍停在内置新标签页的标签（同步配色）。"""

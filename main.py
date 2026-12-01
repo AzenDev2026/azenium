@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
@@ -15,6 +16,8 @@ ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
 
 def main() -> int:
+    # QtWebEngine 的 GL 上下文要在 QApplication 之前共享，否则合成器可能走慢路径
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)

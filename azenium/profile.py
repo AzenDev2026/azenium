@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PyQt6.QtWebEngineCore import QWebEngineProfile
+from PyQt6.QtWebEngineCore import QWebEngineProfile, QWebEngineSettings
 
 PROFILE_NAME = "Azenium"
 
@@ -59,6 +59,19 @@ def create_profile(parent=None) -> QWebEngineProfile:
         QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies
     )
     profile.setDownloadPath(str(Path.home() / "Downloads"))
+
+    # 速度相关的小开关：提前解析 DNS、异步滚动、允许 2D canvas 加速
+    settings = profile.settings()
+    for attribute, enabled in (
+        (QWebEngineSettings.WebAttribute.DnsPrefetchEnabled, True),
+        (QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True),
+        (QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True),
+        (QWebEngineSettings.WebAttribute.WebGLEnabled, True),
+    ):
+        try:
+            settings.setAttribute(attribute, enabled)
+        except Exception:
+            pass
     return profile
 
 

@@ -7,8 +7,9 @@
 - 设置面板：UI 风格（现代 / 圆润 / 简洁）、深色 / 浅色模式
 - 配置持久化（~/.azenium/settings.json）
 - 持久化 Chromium profile：cookie（登录状态）与 HTTP 缓存落盘，重启后仍保持登录
+- 启动加速：窗口先显示、profile 与首个标签页延后创建；网页区用主题底色占位不闪白
 """
 
 APP_NAME = "Azenium"
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 HOMEPAGE = "https://azen.dev/search"

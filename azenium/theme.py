@@ -292,6 +292,11 @@ def _resolve(template: str, values: dict, depth: int = 8) -> str:
     return result
 
 
+def window_bg(theme: str) -> str:
+    """Window background for a theme name ("dark" / "light")."""
+    return (_LIGHT if theme == "light" else _DARK)["window_bg"]
+
+
 def accent_color(style: str, theme: str) -> str:
     """当前风格/主题的主色（含 #，如 "#5170ff"）。"""
     s = _STYLES.get(style, _STYLES["modern"])
