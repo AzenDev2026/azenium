@@ -2,7 +2,9 @@
 
 用法：.venv/bin/python tools/make_icon.py
 说明：主图标由 AzenDev2026 设计（500×500 PNG），本脚本负责把它
-缩放到窗口图标（256）与 hicolor 全套尺寸（16~512），供安装使用。
+缩放出 hicolor 全套尺寸（16~512），供安装使用。
+注意：不会再覆盖 assets/azenium.png 这个母版——窗口图标直接用它，
+Qt 会自动缩放，否则每跑一次母版就被压成 256×256 了。
 """
 
 from pathlib import Path
@@ -26,14 +28,6 @@ def main() -> None:
     if img.isNull():
         raise SystemExit(f"{SOURCE} 不是有效的图片。")
     print(f"源图标: {img.width()}x{img.height()}")
-
-    # 窗口图标：256
-    window = img.scaled(
-        256, 256, Qt.AspectRatioMode.KeepAspectRatio,
-        Qt.TransformationMode.SmoothTransformation,
-    )
-    window.save(str(SOURCE))
-    print(f"✓ {SOURCE.relative_to(ROOT)} (256x256)")
 
     # hicolor 全套
     for size in SIZES:
