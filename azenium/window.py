@@ -176,6 +176,9 @@ class BrowserWindow(QMainWindow):
         tab.loading_changed.connect(self._on_tab_loading)
 
         tab.load(url or self._default_tab_url())
+        # 新标签页把光标直接放进地址栏：打开就能打字（等这轮事件循环，
+        # 否则网页视图创建/挂载时会把焦点抢走）。
+        QTimer.singleShot(0, self._focus_urlbar)
 
     def _close_tab(self, index: int):
         if index < 0 or index >= self.stack.count():

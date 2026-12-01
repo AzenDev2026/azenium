@@ -4,8 +4,11 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
 
 > Engine: Chromium 130+ (Qt 6.11 WebEngine) · Language: Python 3 + PyQt6
 
-## ⚡ What's new in 0.4.1 — start-up speed
+## ⚡ What's new in 1.0.0
 
+- **New tabs focus the address bar.** Opening a tab (or `Ctrl+T`) puts the
+  cursor straight into the URL field, so a search can be typed immediately
+  without clicking anywhere first.
 - **The window appears in ~150 ms instead of ~340 ms.** `QWebEngineProfile`
   costs ~180 ms to create and the first tab another ~100 ms, so both now happen
   *after* the window is shown (the window is just chrome + tab strip at first).
@@ -23,6 +26,10 @@ Measured on this machine (Wayland, Intel iGPU): first contentful paint
 ~0.5 s for a Google search and ~0.2 s for GitHub with a warm cache — the
 remaining seconds are the sites' own background requests, not Azenium.
 
+**1.0.0 is the first stable release**: persistent profile (log-ins and cache
+survive restarts), on-disk privacy controls, the faster start-up above and the
+address-bar focus.
+
 ## 🆕 What's new in 0.4.0
 
 - **Persistent profile**: Qt's implicit default profile is off-the-record
@@ -34,7 +41,7 @@ remaining seconds are the sites' own background requests, not Azenium.
 - Verified by `tools/check_profile.py`: it seeds a cookie in one process and
   finds it in the SQLite cookie database from a second process.
 
-## ✨ Features (v0.4.1)
+## ✨ Features (v1.0.0)
 
 - **Multi-tab browsing**
   - `Ctrl+T` or double-click empty tab bar area → new tab

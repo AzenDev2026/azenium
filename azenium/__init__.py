@@ -11,5 +11,5 @@
 """
 
 APP_NAME = "Azenium"
-APP_VERSION = "0.4.1"
+APP_VERSION = "1.0.0"
 HOMEPAGE = "https://azen.dev/search"
