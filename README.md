@@ -4,7 +4,18 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
 
 > Engine: Chromium 130+ (Qt 6.11 WebEngine) · Language: Python 3 + PyQt6
 
-## ✨ Features (v0.3.0)
+## 🆕 What's new in 0.4.0
+
+- **Persistent profile**: Qt's implicit default profile is off-the-record
+  (memory-only cache, `NoPersistentCookies`), so every website log-in was lost
+  on exit. Azenium now creates an explicit on-disk profile with
+  `ForcePersistentCookies`, a 256 MB disk cache and a fixed storage path.
+- **Privacy & Data settings**: see where the profile lives, clear the cache or
+  wipe cookies/site data without deleting the whole `~/.azenium` folder.
+- Verified by `tools/check_profile.py`: it seeds a cookie in one process and
+  finds it in the SQLite cookie database from a second process.
+
+## ✨ Features (v0.4.0)
 
 - **Multi-tab browsing**
   - `Ctrl+T` or double-click empty tab bar area → new tab
@@ -23,6 +34,13 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
   - UI styles: **Modern** (sharp, blue) / **Rounded** (capsule, purple) / **Minimal** (flat, subtle)
   - Color mode: **Dark** (#202020-based) / **Light**, applied instantly
   - UI font size adjustable (8–20px)
+- **Persistent profile — log-ins and cache survive a restart** (v0.4.0)
+  - Cookies (including session cookies) are stored in
+    `~/.local/share/azenium/storage`, the HTTP cache in `~/.cache/azenium/cache`
+  - Sign in to Google/GitHub once and Azenium remembers it, instead of starting
+    from a fresh, logged-out profile on every launch
+  - Settings → **Privacy & Data** shows the profile folder and offers
+    *Clear cache* (keeps log-ins) and *Clear cookies…* (signs you out)
 - **Persistent settings**: everything is stored in `~/.azenium/settings.json`
 - **Desktop integration**: bundled icon, installable into the app menu
 

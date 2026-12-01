@@ -10,10 +10,14 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
+    QPushButton,
     QRadioButton,
     QSpinBox,
     QVBoxLayout,
 )
+
+from . import profile as profile_store
 
 STYLE_INFO = {
     "modern": "Sharp corners with a blue accent; selected tab has a top color bar",
@@ -29,8 +33,9 @@ STYLE_NAMES = {
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, cfg: dict, parent=None):
+    def __init__(self, cfg: dict, parent=None, web_profile=None):
         super().__init__(parent)
+        self._web_profile = web_profile
         self.setWindowTitle("Azenium Settings")
         self.setModal(True)
         self._cfg = dict(cfg)
@@ -102,6 +107,39 @@ class SettingsDialog(QDialog):
         form.addRow("UI font size", self._font_spin)
         root.addWidget(form_box)
 
+        # ---- Privacy & data ------------------------------------------------
+        if self._web_profile is not None:
+            privacy_box = QGroupBox("Privacy & Data", self)
+            privacy_layout = QVBoxLayout(privacy_box)
+
+            storage = QLabel(str(profile_store.STORAGE_PATH), privacy_box)
+            storage.setProperty("class", "hint")
+            storage.setWordWrap(True)
+            storage.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            storage_data = QLabel(
+                "Log-ins, cookies and site storage live here and are kept "
+                "between runs.", privacy_box
+            )
+            storage_data.setProperty("class", "hint")
+            storage_data.setWordWrap(True)
+            privacy_layout.addWidget(storage_data)
+            privacy_layout.addWidget(storage)
+
+            buttons_row = QHBoxLayout()
+            clear_cache_btn = QPushButton("Clear cache", privacy_box)
+            clear_cache_btn.setToolTip("Delete cached files only; you stay signed in.")
+            clear_cache_btn.clicked.connect(self._clear_cache)
+            clear_data_btn = QPushButton("Clear cookies…", privacy_box)
+            clear_data_btn.setToolTip("Delete cookies and site data; you get signed out.")
+            clear_data_btn.clicked.connect(self._clear_site_data)
+            buttons_row.addWidget(clear_cache_btn)
+            buttons_row.addWidget(clear_data_btn)
+            buttons_row.addStretch(1)
+            privacy_layout.addLayout(buttons_row)
+            root.addWidget(privacy_box)
+
         # ---- Buttons --------------------------------------------------------
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
@@ -117,6 +155,25 @@ class SettingsDialog(QDialog):
         self.resize(430, 480)
 
     # ------------------------------------------------------------------
+    def _clear_cache(self) -> None:
+        profile_store.clear_cache(self._web_profile)
+        QMessageBox.information(self, "Cache cleared",
+                                "The HTTP cache is empty. Log-ins were kept.")
+
+    def _clear_site_data(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            "Clear cookies?",
+            "This deletes cookies and site data. You will be signed out of "
+            "every website. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            profile_store.clear_site_data(self._web_profile)
+            QMessageBox.information(self, "Site data cleared",
+                                    "Cookies and site data have been deleted.")
+
     def result_config(self) -> dict:
         """Assemble the new config from the current selection."""
         style = "modern"

@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from PyQt6.QtCore import QUrl, pyqtSignal
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 
 
@@ -37,10 +38,15 @@ class BrowserTab(QWidget):
     url_changed = pyqtSignal(object, object)    # (tab, QUrl)
     loading_changed = pyqtSignal(object, bool)  # (tab, 是否加载中)
 
-    def __init__(self, parent=None):
+    def __init__(self, profile=None, parent=None):
         super().__init__(parent)
         self._loading = False
         self.view = QWebEngineView(self)
+        if profile is not None:
+            # 用共享的持久化 profile 建页面：cookie / 缓存才会落到磁盘上。
+            # （QWebEngineView 构造时会先挂一个默认 profile 的临时页面，
+            #   这里立刻换成持久化页，临时页面随 view 一起销毁。）
+            self.view.setPage(QWebEnginePage(profile, self.view))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)

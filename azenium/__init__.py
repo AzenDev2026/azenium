@@ -6,8 +6,9 @@
 - 新标签页默认打开 https://azen.dev/search
 - 设置面板：UI 风格（现代 / 圆润 / 简洁）、深色 / 浅色模式
 - 配置持久化（~/.azenium/settings.json）
+- 持久化 Chromium profile：cookie（登录状态）与 HTTP 缓存落盘，重启后仍保持登录
 """
 
 APP_NAME = "Azenium"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 HOMEPAGE = "https://azen.dev/search"

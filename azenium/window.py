@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import APP_NAME, APP_VERSION, HOMEPAGE
-from . import config, theme
+from . import config, profile, theme
 from .browser_tab import BrowserTab, resolve_url
 from .settings_dialog import SettingsDialog
 from .tabbar import BrowserTabBar
@@ -33,6 +33,8 @@ class BrowserWindow(QMainWindow):
         super().__init__()
         self.cfg = config.load()
         self._urlbar_editing = False  # 用户正在地址栏里输入时，不覆盖文本
+        # 持久化 profile：cookie（登录状态）和缓存都存到磁盘，重启后仍然有效
+        self.profile = profile.create_profile(self)
 
         self.setWindowTitle(f"{APP_NAME} {APP_VERSION}")
         self.resize(1200, 780)
@@ -146,7 +148,7 @@ class BrowserWindow(QMainWindow):
         注意：QToolButton.clicked / QAction.triggered 会传布尔参数
         （False），这里用 falsy 归一化——False、None、空串都走默认页。
         """
-        tab = BrowserTab(self.stack)
+        tab = BrowserTab(self.profile, self.stack)
         self.stack.addWidget(tab)
         index = self.tab_bar.addTab("新标签页")
         self.tab_bar.setCurrentIndex(index)
@@ -314,7 +316,7 @@ class BrowserWindow(QMainWindow):
     # 设置与主题
     # ==================================================================
     def _open_settings(self):
-        dialog = SettingsDialog(self.cfg, self)
+        dialog = SettingsDialog(self.cfg, self, self.profile)
         if dialog.exec() == SettingsDialog.DialogCode.Accepted:
             self.cfg = dialog.result_config()
             config.save(self.cfg)
