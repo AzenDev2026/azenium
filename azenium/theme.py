@@ -25,9 +25,9 @@ _DARK = {
     "text": "#e6e6e6",
     "text_dim": "#9f9f9f",
     "border": "#383838",
-    "urlbar_bg": "rgba(255,255,255,0.055)",
-    "urlbar_border": "rgba(255,255,255,0.09)",
-    "urlbar_focus_bg": "rgba(255,255,255,0.075)",
+    "urlbar_bg": "#2a2a2a",
+    "urlbar_border": "#3a3a3a",
+    "urlbar_focus_bg": "#2e2e2e",
     "tab_active": "#2b2b2b",
     "tab_hover": "rgba(255,255,255,0.05)",
 }
@@ -40,8 +40,8 @@ _LIGHT = {
     "text": "#1b1e23",
     "text_dim": "#60666e",
     "border": "#d3d7dd",
-    "urlbar_bg": "rgba(255,255,255,0.86)",
-    "urlbar_border": "rgba(0,0,0,0.10)",
+    "urlbar_bg": "#ffffff",
+    "urlbar_border": "#d3d7dd",
     "urlbar_focus_bg": "#ffffff",
     "tab_active": "#ffffff",
     "tab_hover": "rgba(0,0,0,0.045)",
@@ -136,7 +136,26 @@ QLineEdit#urlbar:hover {
 }
 QLineEdit#urlbar:focus {
     background: $urlbar_focus_bg;
-    border: 1px solid $accent;
+    border: 1px solid $border;   /* neutral: no blue focus ring */
+}
+
+/* ---------- 地址栏补全弹层 ---------- */
+QListView#suggestionPopup {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 10px;
+    padding: 4px;
+    outline: 0;
+}
+QListView#suggestionPopup::item {
+    background: transparent;
+}
+
+QLabel#wallpaperPreview {
+    background: $window_bg;
+    border: 1px solid $border;
+    border-radius: 8px;
+    color: $text_dim;
 }
 
 /* ---------- 标签栏：方块、无边框 ---------- */
@@ -275,6 +294,15 @@ QScrollBar::handle:vertical {
 }
 QScrollBar::add-line, QScrollBar::sub-line {
     height: 0;
+}
+
+/* ---------- 滚动区域（设置对话框） ---------- */
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+QScrollArea > QWidget > QWidget {
+    background: transparent;
 }
 
 /* ---------- 工具提示 ---------- */

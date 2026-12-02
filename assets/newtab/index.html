@@ -11,31 +11,72 @@
     --dim: #9a9a9a;
     --accent: #5170ff;
     --card: #262626;
-    --border: #383838;
+    --card-border: #383838;
     --input: #282828;
+    --border: #383838;
+    --focus: rgba(255, 255, 255, 0.30);
+    --overlay: rgba(10, 12, 16, 0.38);
 }
 body.light {
     --bg: #f4f5f8;
     --fg: #1c1e22;
     --dim: #6a7078;
     --card: #ffffff;
-    --border: #d9dde3;
+    --card-border: #d9dde3;
     --input: #ffffff;
+    --border: #d9dde3;
+    --focus: rgba(0, 0, 0, 0.30);
+    --overlay: rgba(255, 255, 255, 0.46);
+}
+body.light.has-bg {
+    --card: rgba(255, 255, 255, 0.78);
+    --card-border: rgba(0, 0, 0, 0.10);
+    --input: rgba(255, 255, 255, 0.72);
+    --border: rgba(0, 0, 0, 0.10);
+}
+body.has-bg {
+    --card: rgba(30, 32, 38, 0.64);
+    --card-border: rgba(255, 255, 255, 0.14);
+    --input: rgba(26, 28, 34, 0.58);
+    --border: rgba(255, 255, 255, 0.16);
 }
 * { box-sizing: border-box; }
+html, body { height: 100%; }
 body {
     margin: 0;
-    height: 100vh;
     font-family: system-ui, "Segoe UI", "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
     background: var(--bg);
     color: var(--fg);
     display: flex;
     flex-direction: column;
-    transition: background 0.25s;
+    transition: background 0.25s, color 0.25s;
+    overflow: hidden;
 }
 
-/* ---------- Center: brand row + search box (slightly above middle) ---------- */
+/* ---------- Wallpaper ---------- */
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--wallpaper, none);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--overlay);
+    opacity: 0;
+    transition: opacity 0.28s;
+}
+body.has-bg .backdrop::after { opacity: 1; }
+
+/* ---------- Center: brand + search ---------- */
 .center {
+    position: relative;
+    z-index: 1;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -55,7 +96,7 @@ body {
     height: 64px;
     border-radius: 15px;
     -webkit-user-drag: none;
-    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.25));
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.25));
 }
 .brand {
     font-size: 38px;
@@ -64,21 +105,25 @@ body {
 }
 .brand .accent { color: var(--accent); }
 
+/* ---------- Search box: rectangle, neutral focus ---------- */
 .searchbox {
-    width: min(580px, 78vw);
+    width: min(620px, 78vw);
     height: 52px;
     display: flex;
     align-items: center;
     background: var(--input);
     border: 1px solid var(--border);
-    border-radius: 26px;
-    padding: 0 20px;
+    border-radius: 10px;
+    padding: 0 16px;
     gap: 12px;
-    transition: border-color 0.18s, box-shadow 0.18s;
+    transition: background 0.18s, border-color 0.18s;
+}
+body.has-bg .searchbox {
+    backdrop-filter: blur(18px) saturate(1.15);
 }
 .searchbox:focus-within {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+    border-color: var(--focus);   /* no blue accent */
+    box-shadow: none;
 }
 .searchbox svg { flex: none; opacity: 0.55; }
 .searchbox input {
@@ -91,20 +136,33 @@ body {
 }
 .searchbox input::placeholder { color: var(--dim); }
 
-/* ---------- Bottom-left: weather ---------- */
-.weather {
+/* ---------- Widgets ---------- */
+.card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    transition: background 0.25s, border-color 0.25s;
+}
+body.has-bg .card { backdrop-filter: blur(18px) saturate(1.15); }
+
+.widgets-left {
     position: fixed;
     left: 26px;
     bottom: 26px;
     display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+    z-index: 2;
+}
+
+/* weather */
+.weather {
+    display: flex;
     align-items: center;
     gap: 12px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
     padding: 12px 18px;
     user-select: none;
-    transition: background 0.25s, border-color 0.25s;
 }
 .weather .emoji { font-size: 30px; line-height: 1; }
 .weather .temp { font-size: 22px; font-weight: 600; }
@@ -113,19 +171,73 @@ body {
 .weather.loading .emoji { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
 
-/* ---------- Bottom-right: clock ---------- */
+/* system info */
+.sys {
+    width: 310px;
+    max-width: 78vw;
+    padding: 14px 16px;
+    user-select: none;
+}
+.sys .sys-title {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sys .sys-sub {
+    font-size: 11.5px;
+    color: var(--dim);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sys .sys-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.sys .sys-grid .k { color: var(--dim); }
+.sys .sys-grid .v {
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* clock */
 .clock {
     position: fixed;
     right: 26px;
     bottom: 26px;
     text-align: right;
     user-select: none;
+    z-index: 2;
 }
 .clock .time { font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .clock .date { font-size: 13px; color: var(--dim); margin-top: 2px; }
+body.has-bg .clock {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    backdrop-filter: blur(18px) saturate(1.15);
+}
+body.has-bg .clock .time { font-size: 28px; }
+
+@media (max-width: 720px) {
+    .sys { width: 240px; }
+    .clock .time { font-size: 24px; }
+}
 </style>
 </head>
 <body>
+<div class="backdrop" id="backdrop"></div>
+
 <div class="center">
     <div class="brandrow">
         <img class="logo" src="../azenium.png" alt="Azenium">
@@ -137,43 +249,121 @@ body {
     </form>
 </div>
 
-<div class="weather loading" id="weather">
-    <div class="emoji" id="w-emoji">⛅</div>
-    <div class="temp" id="w-temp">--°</div>
-    <div class="meta">
-        <span class="city" id="w-city">Sydney</span>
-        <span id="w-desc">Loading weather…</span>
+<div class="widgets-left" id="widgets-left">
+    <div class="card weather loading" id="weather">
+        <div class="emoji" id="w-emoji">⛅</div>
+        <div class="temp" id="w-temp">--°</div>
+        <div class="meta">
+            <span class="city" id="w-city">Sydney</span>
+            <span id="w-desc">Loading weather…</span>
+        </div>
+    </div>
+
+    <div class="card sys" id="sys">
+        <div class="sys-title" id="sys-os">System</div>
+        <div class="sys-sub" id="sys-sub"></div>
+        <div class="sys-grid">
+            <span class="k">Kernel</span><span class="v" id="sys-kernel">—</span>
+            <span class="k">CPU</span><span class="v" id="sys-cpu" title="">—</span>
+            <span class="k">Memory</span><span class="v" id="sys-mem">—</span>
+            <span class="k">Uptime</span><span class="v" id="sys-uptime">—</span>
+        </div>
     </div>
 </div>
 
-<div class="clock">
+<div class="clock" id="clock">
     <div class="time" id="c-time">--:--</div>
     <div class="date" id="c-date"></div>
 </div>
 
 <script>
-// ---------- Theme parameters (injected by the browser as URL fragment) ----------
-(function () {
-    // Parameters arrive as #theme=dark&accent=xxxxxx (fragment, safe for file:// URLs)
-    const params = new URLSearchParams(location.hash.replace(/^#/, ""));
-    if (params.get("theme") === "light") document.body.classList.add("light");
-    const accent = params.get("accent");
-    if (accent && /^[0-9a-fA-F]{6}$/.test(accent)) {
-        document.documentElement.style.setProperty("--accent", "#" + accent);
+// ---------- Parameters (injected by the browser as URL fragment) ----------
+const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+if (params.get("theme") === "light") document.body.classList.add("light");
+
+const accent = params.get("accent");
+if (accent && /^[0-9a-fA-F]{6}$/.test(accent)) {
+    document.documentElement.style.setProperty("--accent", "#" + accent);
+}
+
+// widgets: "weather,clock,system" (missing = weather + clock for old links)
+const widgetsRaw = params.get("widgets");
+const widgets = new Set(
+    widgetsRaw === null ? ["weather", "clock"] : widgetsRaw.split(",").filter(Boolean)
+);
+function widgetOn(key) { return widgets.has(key); }
+function toggleWidget(id, key) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = widgetOn(key) ? "" : "none";
+}
+toggleWidget("weather", "weather");
+toggleWidget("sys", "system");
+toggleWidget("clock", "clock");
+
+// wallpaper: relative path such as ../wallpapers/nvazen/horos.jpg
+const wallpaper = params.get("bg");
+if (wallpaper) {
+    document.body.classList.add("has-bg");
+    document.documentElement.style.setProperty("--wallpaper", `url("${wallpaper}")`);
+}
+
+// system snapshot (JSON) from the browser
+let sys = {};
+try {
+    sys = JSON.parse(params.get("sys") || "{}");
+} catch (_) { /* ignore malformed data */ }
+
+// ---------- System info widget ----------
+function formatUptime(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return `${minutes}m`;
+}
+
+function refreshUptime() {
+    if (!sys || !sys.uptime_seconds) return;
+    const elapsed = Date.now() / 1000 - (sys.generated_at || Date.now() / 1000);
+    const el = document.getElementById("sys-uptime");
+    if (el) el.textContent = formatUptime(sys.uptime_seconds + elapsed);
+}
+
+function renderSystem() {
+    if (!widgetOn("system") || !sys || !sys.os) {
+        const card = document.getElementById("sys");
+        if (card) card.style.display = "none";
+        return;
     }
-})();
+    document.getElementById("sys-os").textContent = sys.os;
+    const bits = [sys.desktop, sys.arch];
+    if (sys.cpu_threads) bits.push(`${sys.cpu_threads} threads`);
+    document.getElementById("sys-sub").textContent = bits.filter(Boolean).join(" · ");
+    document.getElementById("sys-kernel").textContent = sys.kernel || "—";
+    const cpu = document.getElementById("sys-cpu");
+    cpu.textContent = sys.cpu || "—";
+    cpu.title = sys.cpu || "";
+    const used = Number(sys.memory_used) || 0;
+    const total = Number(sys.memory_total) || 0;
+    document.getElementById("sys-mem").textContent = total
+        ? `${used.toFixed(1)} / ${total.toFixed(1)} GB`
+        : "—";
+    refreshUptime();
+    setInterval(refreshUptime, 30000);
+}
+renderSystem();
 
 // ---------- Search: handle navigation in JS (Chromium blocks native form
 // submission from file:// pages with ERR_NETWORK_ACCESS_DENIED) ----------
 document.getElementById("search").addEventListener("submit", function (e) {
-    e.preventDefault(); // never use the native form submission
+    e.preventDefault();
     const text = document.getElementById("q").value.trim();
     if (!text) return;
     if (text.includes(".") && !text.includes(" ")) {
-        // Looks like a domain/URL
         location.href = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : "https://" + text;
     } else {
-        // Plain text → Google search, same as the address bar
         location.href = "https://www.google.com/search?q=" + encodeURIComponent(text);
     }
 });
@@ -188,8 +378,10 @@ function tick() {
         "en-AU", { year: "numeric", month: "long", day: "numeric", weekday: "long" }
     );
 }
-tick();
-setInterval(tick, 1000 * 20);
+if (widgetOn("clock")) {
+    tick();
+    setInterval(tick, 1000 * 20);
+}
 
 // ---------- Weather (Open-Meteo, free, no API key) ----------
 const WMO = {
@@ -215,7 +407,7 @@ async function loadWeather() {
     try {
         const url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.lat +
             "&longitude=" + place.lon + "&current=temperature_2m,weather_code";
-        const resp = await fetch(url);
+        const resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
         const data = await resp.json();
         const cur = data.current;
         const [emoji, desc] = WMO[cur.weather_code] || ["🌡️", "Unknown"];
@@ -230,7 +422,7 @@ async function loadWeather() {
         box.classList.remove("loading");
     }
 }
-loadWeather();
+if (widgetOn("weather")) loadWeather();
 </script>
 </body>
 </html>

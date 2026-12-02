@@ -1,16 +1,31 @@
 """Azenium 主窗口：标签栏 + 工具栏（导航/地址栏）+ 网页区。"""
 
+import json
 from pathlib import Path
+from urllib.parse import quote
 
-from PyQt6.QtCore import QSize, Qt, QTimer, QUrl
-from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
+from PyQt6.QtCore import QEvent, QModelIndex, QSize, Qt, QTimer, QUrl
+from PyQt6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPalette,
+    QShortcut,
+    QStandardItem,
+    QStandardItemModel,
+)
 from PyQt6.QtWidgets import (
     QApplication,
+    QCompleter,
     QLineEdit,
     QMainWindow,
     QSizePolicy,
     QStackedWidget,
     QStyle,
+    QStyledItemDelegate,
     QTabBar,
     QToolBar,
     QToolButton,
@@ -19,7 +34,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import APP_NAME, APP_VERSION
-from . import config, profile, theme
+from . import config, history, profile, suggestions, sysinfo, theme, wallpapers
 
 from .settings_dialog import SettingsDialog
 from .tabbar import BrowserTabStrip
@@ -28,6 +43,75 @@ from .tabbar import BrowserTabStrip
 NEWTAB_INDEX = (
     Path(__file__).resolve().parent.parent / "assets" / "newtab" / "index.html"
 )
+
+
+class SuggestionDelegate(QStyledItemDelegate):
+    """Two-line address-bar suggestion row (title + URL)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._accent = QColor("#4d8dff")
+
+    def set_accent(self, color: str) -> None:
+        self._accent = QColor(color)
+
+    def sizeHint(self, option, index):
+        width = option.rect.width() if option.rect.width() > 0 else 360
+        return QSize(width, 52)
+
+    def paint(self, painter: QPainter, option, index: QModelIndex):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setClipRect(option.rect)
+
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        rect = option.rect.adjusted(3, 2, -3, -2)
+        if selected:
+            fill = QColor(self._accent)
+            fill.setAlpha(30)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(rect, 6, 6)
+
+        title = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        subtitle = str(index.data(Qt.ItemDataRole.UserRole + 1) or "")
+        text_color = option.palette.color(QPalette.ColorRole.WindowText)
+        dim_color = option.palette.color(QPalette.ColorRole.PlaceholderText)
+
+        title_font = QFont(option.font)
+        title_font.setWeight(QFont.Weight.Medium)
+        sub_font = QFont(option.font)
+        if sub_font.pointSizeF() > 0:
+            sub_font.setPointSizeF(max(7.5, sub_font.pointSizeF() - 1.5))
+        elif sub_font.pixelSize() > 0:
+            sub_font.setPixelSize(max(10, sub_font.pixelSize() - 2))
+
+        title_rect = rect.adjusted(12, 5, -12, -26)
+        sub_rect = rect.adjusted(12, 27, -12, -5)
+
+        painter.setFont(title_font)
+        painter.setPen(text_color)
+        title_metrics = QFontMetrics(title_font)
+        painter.drawText(
+            title_rect,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            title_metrics.elidedText(
+                title, Qt.TextElideMode.ElideRight, title_rect.width()
+            ),
+        )
+
+        if subtitle:
+            painter.setFont(sub_font)
+            painter.setPen(dim_color)
+            sub_metrics = QFontMetrics(sub_font)
+            painter.drawText(
+                sub_rect,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                sub_metrics.elidedText(
+                    subtitle, Qt.TextElideMode.ElideRight, sub_rect.width()
+                ),
+            )
+        painter.restore()
 
 
 class BrowserWindow(QMainWindow):
@@ -67,6 +151,7 @@ class BrowserWindow(QMainWindow):
         self.tab_strip.new_tab_requested.connect(self._new_tab)
 
         self.urlbar.returnPressed.connect(self._navigate)
+        self._setup_suggestions()
 
         self._setup_shortcuts()
         self._apply_theme()
@@ -173,17 +258,29 @@ class BrowserWindow(QMainWindow):
     # 标签页管理
     # ==================================================================
     def _default_tab_url(self) -> QUrl:
-        """新标签页目标：内置极简页（带主题参数）或用户自定义网址。
+        """新标签页目标：内置极简页（带主题/组件/壁纸参数）或自定义网址。
 
-        主题参数放在 fragment（#...）里而不是 query——QtWebEngine 对带
-        query 的 file:// 地址处理有坑（可能崩溃），fragment 是纯客户端
-        行为，完全安全。
+        参数放在 fragment（#...）里而不是 query——QtWebEngine 对带 query 的
+        file:// 地址处理有坑（可能崩溃），fragment 是纯客户端行为，安全。
         """
         if self.cfg.get("new_tab") == "custom":
             return QUrl(self.cfg["new_tab_url"])
         url = QUrl.fromLocalFile(str(NEWTAB_INDEX))
         accent = theme.accent_color(self.cfg["style"], self.cfg["theme"]).lstrip("#")
-        url.setFragment(f"theme={self.cfg['theme']}&accent={accent}")
+        widgets = ",".join(self.cfg.get("newtab_widgets", []))
+        fragments = [
+            f"theme={self.cfg['theme']}",
+            f"accent={accent}",
+            f"widgets={widgets}",
+        ]
+        background = self.cfg.get("newtab_background", "none")
+        if background != "none":
+            relpath = wallpapers.newtab_relpath(background)
+            if relpath:
+                fragments.append("bg=" + quote(relpath, safe="/"))
+        snapshot = quote(json.dumps(sysinfo.collect(), ensure_ascii=False), safe="")
+        fragments.append("sys=" + snapshot)
+        url.setFragment("&".join(fragments))
         return url
 
     def _new_tab(self, url: str | None = None):
@@ -286,7 +383,12 @@ class BrowserWindow(QMainWindow):
                 text = ""
         self.urlbar.setText(text)
 
-    def _on_tab_loading(self, tab, loading: bool):
+    def _on_tab_loading(self, tab, loading: bool, record: bool = True):
+        if not loading and record:
+            try:
+                history.record(tab.view.url().toString(), tab.view.title())
+            except RuntimeError:
+                pass
         if tab is not self._current_tab():
             return
         style = self.style()
@@ -307,8 +409,10 @@ class BrowserWindow(QMainWindow):
             return
         tab = self.stack.widget(index)
         self.stack.setCurrentIndex(index)
-        # 同一个按钮在「刷新 / 停止」之间切换，切标签时也要把它同步过来
-        self._on_tab_loading(tab, tab.is_loading())
+        self._hide_suggestions()
+        # 同一个按钮在「刷新 / 停止」之间切换，切标签时也要把它同步过来；
+        # record=False：切标签不算一次新访问，别把历史次数刷成假的。
+        self._on_tab_loading(tab, tab.is_loading(), record=False)
         if not self._urlbar_editing:
             url = tab.view.url()
             if url.isLocalFile() or url.toString() == "about:blank":
@@ -319,13 +423,137 @@ class BrowserWindow(QMainWindow):
 
     def _sync_nav_state(self, tab):
         view = tab.view
-        history = view.history()
-        self.back_btn.setEnabled(history.canGoBack())
-        self.fwd_btn.setEnabled(history.canGoForward())
+        view_history = view.history()
+        self.back_btn.setEnabled(view_history.canGoBack())
+        self.fwd_btn.setEnabled(view_history.canGoForward())
 
     # ==================================================================
-    # 地址栏
+    # 地址栏补全
     # ==================================================================
+    def _setup_suggestions(self):
+        self._suggestion_model = QStandardItemModel(self)
+        self._suggestion_delegate = SuggestionDelegate(self)
+        self._suggestion_delegate.set_accent(
+            theme.accent_color(self.cfg["style"], self.cfg["theme"])
+        )
+        self.completer = QCompleter(self._suggestion_model, self)
+        self.completer.setWidget(self.urlbar)
+        self.completer.setCompletionRole(Qt.ItemDataRole.UserRole)
+        self.completer.setCompletionMode(
+            QCompleter.CompletionMode.UnfilteredPopupCompletion
+        )
+        self.completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.completer.setMaxVisibleItems(8)
+        self.completer.setModelSorting(QCompleter.ModelSorting.UnsortedModel)
+
+        popup = self.completer.popup()
+        popup.setObjectName("suggestionPopup")
+        popup.setItemDelegate(self._suggestion_delegate)
+        popup.setUniformItemSizes(True)
+        popup.setMouseTracking(True)
+        popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        # QCompleter's own activation matches the completionRole (the URL),
+        # which never starts with a typed word such as "github".  Handle
+        # Up/Down/Enter/Esc and clicks ourselves instead.
+        popup.clicked.connect(self._activate_suggestion)
+        self.urlbar.installEventFilter(self)
+        self.urlbar.textEdited.connect(self._update_suggestions)
+        self.urlbar.textChanged.connect(self._on_urlbar_text_changed)
+
+    def _on_urlbar_text_changed(self, _text: str):
+        # 切标签/点补全时文本会被程序改写；输入框和弹出列表都没焦点就收起
+        if not hasattr(self, "completer"):
+            return
+        popup = self.completer.popup()
+        if not self.urlbar.hasFocus() and not popup.hasFocus():
+            popup.hide()
+
+    def _hide_suggestions(self):
+        if hasattr(self, "completer"):
+            self.completer.popup().hide()
+
+    def _update_suggestions(self, text: str):
+        if not text.strip() or not self.urlbar.hasFocus():
+            self._hide_suggestions()
+            return
+        rows = history.recent(250)
+        items = suggestions.suggest(text, rows, limit=7)
+        self._suggestion_model.clear()
+        for suggestion in items:
+            item = QStandardItem(suggestion.title)
+            item.setData(suggestion.url, Qt.ItemDataRole.UserRole)
+            item.setData(suggestion.subtitle, Qt.ItemDataRole.UserRole + 1)
+            item.setData(suggestion.kind, Qt.ItemDataRole.UserRole + 2)
+            item.setEditable(False)
+            self._suggestion_model.appendRow(item)
+        if self._suggestion_model.rowCount() == 0:
+            self._hide_suggestions()
+            return
+        self.completer.setCompletionPrefix("")
+        self.completer.complete()
+        popup = self.completer.popup()
+        popup.setMinimumWidth(max(420, self.urlbar.width()))
+        popup.raise_()
+        QTimer.singleShot(0, self._select_first_suggestion)
+
+    def _select_first_suggestion(self):
+        popup = self.completer.popup()
+        model = popup.model()
+        if model is not None and model.rowCount() > 0:
+            popup.setCurrentIndex(model.index(0, 0))
+
+    def _move_suggestion(self, delta: int):
+        popup = self.completer.popup()
+        model = popup.model()
+        if model is None or model.rowCount() == 0:
+            return
+        row = popup.currentIndex().row()
+        if row < 0:
+            row = 0
+        row = max(0, min(model.rowCount() - 1, row + delta))
+        popup.setCurrentIndex(model.index(row, 0))
+
+    def _activate_current_suggestion(self) -> bool:
+        popup = self.completer.popup()
+        index = popup.currentIndex()
+        if not index.isValid() and popup.model() is not None and popup.model().rowCount():
+            index = popup.model().index(0, 0)
+        if not index.isValid():
+            return False
+        self._activate_suggestion(index)
+        return True
+
+    def eventFilter(self, obj, event):
+        if obj is self.urlbar and event.type() == QEvent.Type.KeyPress:
+            popup = self.completer.popup()
+            if popup.isVisible():
+                key = event.key()
+                if key == Qt.Key.Key_Down:
+                    self._move_suggestion(1)
+                    return True
+                if key == Qt.Key.Key_Up:
+                    self._move_suggestion(-1)
+                    return True
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    self._activate_current_suggestion()
+                    return True
+                if key == Qt.Key.Key_Escape:
+                    popup.hide()
+                    return True
+        return super().eventFilter(obj, event)
+
+    def _activate_suggestion(self, index: QModelIndex):
+        url = index.data(Qt.ItemDataRole.UserRole) or ""
+        if not url:
+            return
+        self._hide_suggestions()
+        self._urlbar_editing = False
+        self.urlbar.setText(url)
+        view = self._current_view()
+        if view is not None:
+            view.load(QUrl(url))
+
     def _on_urlbar_edited(self, _text: str):
         self._urlbar_editing = True
 
@@ -342,6 +570,7 @@ class BrowserWindow(QMainWindow):
     def _navigate(self):
         from .browser_tab import resolve_url
 
+        self._hide_suggestions()
         view = self._current_view()
         if view is None:
             return
@@ -376,6 +605,7 @@ class BrowserWindow(QMainWindow):
             bind(f"Ctrl+{i}", lambda i=i: self.tab_bar.setCurrentIndex(i - 1))
 
     def _focus_urlbar(self):
+        self._hide_suggestions()
         self.urlbar.setFocus()
         self.urlbar.selectAll()
 
@@ -408,6 +638,7 @@ class BrowserWindow(QMainWindow):
             self.cfg = dialog.result_config()
             config.save(self.cfg)
             self._apply_theme()
+            self._sync_urlbar_width()
 
     def _apply_theme(self):
         app = QApplication.instance()
@@ -418,6 +649,17 @@ class BrowserWindow(QMainWindow):
         self._search_action.setIcon(theme.search_icon(self.cfg["theme"], 16))
         self._clear_action.setIcon(theme.clear_icon(self.cfg["theme"], 14))
         self.tab_strip.schedule_fit()
+        # Widgets created before setPalette() can keep a white Base; force the
+        # URL bar and suggestion popup onto the current palette so translucent
+        # backgrounds/placeholder text don't render against white.
+        self.urlbar.setPalette(app.palette())
+        if hasattr(self, "completer"):
+            self.completer.popup().setPalette(app.palette())
+        if hasattr(self, "_suggestion_delegate"):
+            self._suggestion_delegate.set_accent(
+                theme.accent_color(self.cfg["style"], self.cfg["theme"])
+            )
+            self.completer.popup().viewport().update()
         # 网页底色跟着主题走，切浅色/深色时不会留一块旧颜色的白/黑底
         self._apply_page_background()
         self._reload_newtab_tabs()
@@ -428,8 +670,11 @@ class BrowserWindow(QMainWindow):
             self._sync_urlbar_width()
 
     def _sync_urlbar_width(self):
-        """Address-bar width: ~56% of the window, never wider than 720px."""
-        target = max(280, min(720, int(self.width() * 0.56)))
+        """Address-bar width: centered (max 720 px) or full toolbar width."""
+        if self.cfg.get("urlbar_mode") == "full":
+            target = max(280, self.width() - 210)
+        else:
+            target = max(280, min(720, int(self.width() * 0.56)))
         self.urlbar.setFixedWidth(target)
 
     def _apply_page_background(self):

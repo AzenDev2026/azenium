@@ -4,7 +4,24 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
 
 > Engine: Chromium 130+ (Qt 6.11 WebEngine) · Language: Python 3 + PyQt6
 
-## ⚡ What's new in 1.0.0
+## ⚡ What's new in 1.1.0
+
+- **Address-bar suggestions.** Type `github` and the dropdown shows
+  **github.com** first, then fuzzy neighbours such as **GitLab**, plus pages
+  you have visited before. Use `↑`/`↓` + `Enter`, or click a row. History is
+  stored locally in `~/.azenium/history.db` — nothing leaves the machine.
+- **Editable new tab page.** Settings → New Tab Page can show or hide the
+  **Weather**, **Clock** and the new **System info** card (OS, desktop/session,
+  kernel, CPU, RAM and a live uptime counter), and pick a background.
+- **Wallpaper gallery.** Four wallpapers in the **NVazen** style and four
+  free-license photos in **Other**; "None" keeps the theme colour.
+- **Address-bar width.** Toolbar → Address bar: **Centered** (max 720 px) or
+  **Full width**.
+- **The middle search box is a rectangle too** — same 10 px radius as the
+  address bar — and the blue focus ring is gone from both (neutral focus
+  border instead).
+
+## 🆕 What's new in 1.0.0
 
 - **A genuinely minimal interface.** The redundant `标签页` menu bar is gone.
   Tabs are flat square blocks with no borders and no rounded corners, the
@@ -13,12 +30,6 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
   a magnifier on the left, a translucent fill, a thin border and a fine `×`
   to clear it. It sits in the middle of the toolbar at up to 720 px instead
   of stretching across the window.
-- **Websites see "Azenium", not "QtWebEngine".** The profile's user agent
-  replaces the `QtWebEngine/6.11.2` token with `Azenium/140.0.0.0` while
-  keeping `Chrome/140.0.0.0` for engine compatibility, so `navigator.userAgent`
-  and the HTTP header both carry the Azenium name. (Sites that use a fixed
-  browser database may still label the engine as Chrome 140 — they need to add
-  Azenium to their list before they can show the new name.)
 - **New tabs appear where Chrome puts them.** The `＋` button sits right after
   the last tab, not at the far right of the toolbar. When the tabs fill the
   strip it parks at the right end, so it never covers a tab. `Ctrl+T` and
@@ -60,40 +71,50 @@ address-bar focus.
 - Verified by `tools/check_profile.py`: it seeds a cookie in one process and
   finds it in the SQLite cookie database from a second process.
 
-## ✨ Features (v1.0.0)
+## ✨ Features (v1.1.0)
 
 - **Minimal chrome**
   - No menu bar; square, borderless tabs and a quiet toolbar that blends into
     the window background
-  - Rectangular address bar (10 px radius, magnifier, translucent fill, thin
-    focus border) capped at 720 px and centred in the toolbar
+  - Rectangular address bar (10 px radius, magnifier, neutral focus border),
+    centered at up to 720 px or full width
   - One button doubles as reload and stop
 - **Multi-tab browsing**
   - `＋` button right next to the last tab (Chrome style), or `Ctrl+T`,
     or double-click the empty tab strip → new tab
   - `Ctrl+W`, click ✕ or middle-click a tab → close tab
   - Drag tabs to reorder, `Ctrl+Tab` / `Ctrl+PgUp` to switch
-- **Built-in minimal new tab page**
-  - Centered search box (slightly below middle) with the Azenium logo & name above
-  - Bottom-left **weather widget** (Open-Meteo, no API key; Sydney by default,
-    follows location when permitted) and bottom-right **clock**
+- **Built-in new tab page (editable)**
+  - Centered search box with the Azenium logo & name above
+  - Widgets: **Weather** (Open-Meteo, no API key; Sydney by default, follows
+    location when permitted), **Clock**, and **System info** (OS, desktop,
+    kernel, CPU, RAM, live uptime) — toggle each in Settings
+  - Wallpaper gallery: four **NVazen** wallpapers and four free-license photos
+    in **Other**; theme colour when set to None
   - Follows the app theme (dark/light) and style accent color
   - Switchable to a custom URL in Settings
-- **Smart address bar**
+- **Smart address bar with suggestions**
   - Type a domain → `https://` is added automatically
   - Type plain text → searches Google (same behavior as the new tab search box)
+  - Fuzzy local suggestions: built-in sites (`github` → github.com, `github` →
+    GitLab below), history, and an "Open …" row for typed addresses; keyboard
+    and mouse
+  - Suggestions are styled as a two-line dropdown and never leave the machine
 - **Appearance settings** (⚙ button)
   - Accent styles: **Modern** (blue) / **Rounded** (purple, rounder buttons) /
     **Minimal** (monochrome grey) — the tabs stay square in all three
   - Color mode: **Dark** (#202020-based) / **Light**, applied instantly
   - UI font size adjustable (8–20px)
+  - Toolbar → **Address bar**: Centered (max 720 px) / Full width
+  - New Tab Page → widget toggles, wallpaper picker with preview
 - **Persistent profile — log-ins and cache survive a restart** (v0.4.0)
   - Cookies (including session cookies) are stored in
     `~/.local/share/azenium/storage`, the HTTP cache in `~/.cache/azenium/cache`
   - Sign in to Google/GitHub once and Azenium remembers it, instead of starting
     from a fresh, logged-out profile on every launch
   - Settings → **Privacy & Data** shows the profile folder and offers
-    *Clear cache* (keeps log-ins) and *Clear cookies…* (signs you out)
+    *Clear cache* (keeps log-ins), *Clear cookies…* (signs you out) and
+    *Clear history* (forgets address-bar suggestions)
 - **Persistent settings**: everything is stored in `~/.azenium/settings.json`
 - **Desktop integration**: bundled icon, installable into the app menu
 
@@ -160,12 +181,17 @@ azenium/
 ├── assets/
 │   ├── azenium.png         # Window icon (designed by AzenDev2026)
 │   ├── icons/hicolor/…     # Multi-size icons (for installation)
-│   └── newtab/index.html   # Built-in minimal new tab page
+│   ├── wallpapers/         # NVazen + free-license wallpapers (1920x1080)
+│   └── newtab/index.html   # Built-in new tab page (widgets + wallpaper)
 ├── tools/
 │   └── make_icon.py        # Icon resizer (multi-size from assets/azenium.png)
 └── azenium/
     ├── __init__.py         # App name & version
     ├── config.py           # Settings persistence (~/.azenium/settings.json)
+    ├── history.py          # Visit history (SQLite) for address-bar suggestions
+    ├── suggestions.py      # Fuzzy site/history ranking + Google fallback
+    ├── sysinfo.py          # /proc snapshot for the new tab system card
+    ├── wallpapers.py       # Bundled wallpaper catalogue
     ├── theme.py            # Minimal QSS: 3 accent styles × dark/light, icons
     ├── tabbar.py           # Tab strip: square tabs, Chrome-style + button
     ├── browser_tab.py      # Tab wrapper (QWebEngineView + URL resolution)
@@ -175,7 +201,8 @@ azenium/
 
 ## 🗺️ Roadmap
 
-- Bookmarks & history
+- Bookmarks
+- Full history manager (`history.db` already powers the address-bar suggestions)
 - Download manager
 - Extension support
 - Dark mode for web content (prefers-color-scheme injection)
