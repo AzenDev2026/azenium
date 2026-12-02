@@ -6,6 +6,19 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
 
 ## ⚡ What's new in 1.0.0
 
+- **A genuinely minimal interface.** The redundant `标签页` menu bar is gone.
+  Tabs are flat square blocks with no borders and no rounded corners, the
+  toolbar and tab strip share the window colour (no divider lines), and the
+  address bar is now an **Azen Search-style capsule**: a magnifier on the left,
+  a translucent fill, a thin border and a fine `×` to clear it. The capsule
+  sits in the middle of the toolbar at up to 720 px instead of stretching
+  across the window.
+- **New tabs appear where Chrome puts them.** The `＋` button sits right after
+  the last tab, not at the far right of the toolbar. When the tabs fill the
+  strip it parks at the right end, so it never covers a tab. `Ctrl+T` and
+  double-clicking the empty strip still open a tab.
+- **One reload/stop button.** It swaps between ↻ and the stop glyph while a
+  page loads, so the navigation buttons no longer shift left and right.
 - **New tabs focus the address bar.** Opening a tab (or `Ctrl+T`) puts the
   cursor straight into the URL field, so a search can be typed immediately
   without clicking anywhere first.
@@ -43,8 +56,15 @@ address-bar focus.
 
 ## ✨ Features (v1.0.0)
 
+- **Minimal chrome**
+  - No menu bar; square, borderless tabs and a quiet toolbar that blends into
+    the window background
+  - Azen Search-style capsule address bar (magnifier, translucent fill, thin
+    focus border) capped at 720 px and centred in the toolbar
+  - One button doubles as reload and stop
 - **Multi-tab browsing**
-  - `Ctrl+T` or double-click empty tab bar area → new tab
+  - `＋` button right next to the last tab (Chrome style), or `Ctrl+T`,
+    or double-click the empty tab strip → new tab
   - `Ctrl+W`, click ✕ or middle-click a tab → close tab
   - Drag tabs to reorder, `Ctrl+Tab` / `Ctrl+PgUp` to switch
 - **Built-in minimal new tab page**
@@ -57,7 +77,8 @@ address-bar focus.
   - Type a domain → `https://` is added automatically
   - Type plain text → searches Google (same behavior as the new tab search box)
 - **Appearance settings** (⚙ button)
-  - UI styles: **Modern** (sharp, blue) / **Rounded** (capsule, purple) / **Minimal** (flat, subtle)
+  - Accent styles: **Modern** (blue) / **Rounded** (purple, rounder buttons) /
+    **Minimal** (monochrome grey) — the tabs stay square in all three
   - Color mode: **Dark** (#202020-based) / **Light**, applied instantly
   - UI font size adjustable (8–20px)
 - **Persistent profile — log-ins and cache survive a restart** (v0.4.0)
@@ -139,8 +160,8 @@ azenium/
 └── azenium/
     ├── __init__.py         # App name & version
     ├── config.py           # Settings persistence (~/.azenium/settings.json)
-    ├── theme.py            # Themes: 3 styles × dark/light QSS + palettes
-    ├── tabbar.py           # Custom tab bar (double-click new / middle-click close)
+    ├── theme.py            # Minimal QSS: 3 accent styles × dark/light, icons
+    ├── tabbar.py           # Tab strip: square tabs, Chrome-style + button
     ├── browser_tab.py      # Tab wrapper (QWebEngineView + URL resolution)
     ├── settings_dialog.py  # Settings dialog
     └── window.py           # Main window

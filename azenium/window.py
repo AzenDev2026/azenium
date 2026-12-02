@@ -2,25 +2,27 @@
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
-from PyQt6.QtGui import QAction, QKeySequence, QShortcut
+from PyQt6.QtCore import QSize, Qt, QTimer, QUrl
+from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QLineEdit,
     QMainWindow,
+    QSizePolicy,
     QStackedWidget,
     QStyle,
+    QTabBar,
     QToolBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from . import APP_NAME, APP_VERSION, HOMEPAGE
+from . import APP_NAME, APP_VERSION
 from . import config, profile, theme
 
 from .settings_dialog import SettingsDialog
-from .tabbar import BrowserTabBar
+from .tabbar import BrowserTabStrip
 
 # 内置新标签页（本地 HTML）
 NEWTAB_INDEX = (
@@ -47,12 +49,13 @@ class BrowserWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        self.tab_bar = BrowserTabBar(central)
+        self.tab_strip = BrowserTabStrip(central)
+        self.tab_bar = self.tab_strip.tabs
         self.stack = QStackedWidget(central)
 
         self.toolbar = self._build_toolbar(central)
 
-        root.addWidget(self.tab_bar)
+        root.addWidget(self.tab_strip)
         root.addWidget(self.toolbar)
         root.addWidget(self.stack, 1)
         self.setCentralWidget(central)
@@ -61,12 +64,13 @@ class BrowserWindow(QMainWindow):
         self.tab_bar.currentChanged.connect(self._on_current_changed)
         self.tab_bar.tabCloseRequested.connect(self._close_tab)
         self.tab_bar.tabMoved.connect(self._on_tab_moved)
-        self.tab_bar.new_tab_requested.connect(self._new_tab)
+        self.tab_strip.new_tab_requested.connect(self._new_tab)
 
         self.urlbar.returnPressed.connect(self._navigate)
 
         self._setup_shortcuts()
         self._apply_theme()
+        self._sync_urlbar_width()
 
         # 启动顺序：窗口先出来，首标签页放到下一轮事件循环。
         # QWebEngineView + 渲染进程初始化要 ~300 ms，放在 show() 之后能让
@@ -87,8 +91,10 @@ class BrowserWindow(QMainWindow):
     # ==================================================================
     def _build_toolbar(self, parent) -> QToolBar:
         toolbar = QToolBar(parent)
+        toolbar.setObjectName("mainToolbar")
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
+        toolbar.setIconSize(QSize(20, 20))
 
         style = self.style()
 
@@ -102,37 +108,62 @@ class BrowserWindow(QMainWindow):
 
         self.back_btn = nav_button(QStyle.StandardPixmap.SP_ArrowBack, "后退 (Alt+←)")
         self.fwd_btn = nav_button(QStyle.StandardPixmap.SP_ArrowForward, "前进 (Alt+→)")
+        # 刷新/停止共用一个按钮：加载中显示「停止」，加载完显示「刷新」。
+        # 两个按钮来回隐藏会让整条工具栏左右跳，单按钮最干净。
         self.reload_btn = nav_button(
             QStyle.StandardPixmap.SP_BrowserReload, "刷新 (F5 / Ctrl+R)"
         )
-        self.stop_btn = nav_button(QStyle.StandardPixmap.SP_BrowserStop, "停止 (Esc)")
-        self.stop_btn.hide()
 
         self.back_btn.clicked.connect(lambda: self._current_view().back())
         self.fwd_btn.clicked.connect(lambda: self._current_view().forward())
-        self.reload_btn.clicked.connect(lambda: self._current_view().reload())
-        self.stop_btn.clicked.connect(lambda: self._current_view().stop())
+        self.reload_btn.clicked.connect(self._reload_or_stop)
 
-        # 地址栏
+        # 两个弹性空白夹住地址栏：地址栏最多 720px，宽窗口下居中，
+        # 像 Azen Search 的胶囊搜索框那样悬在中间，而不是拉满整条工具栏。
+        left_spacer = QWidget(toolbar)
+        left_spacer.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        toolbar.addWidget(left_spacer)
+
+        # 地址栏：Azen Search 同款胶囊 —— 左侧放大镜、半透明底、细边框
         self.urlbar = QLineEdit(toolbar)
         self.urlbar.setObjectName("urlbar")
-        self.urlbar.setPlaceholderText("搜索或输入网址")
-        self.urlbar.setClearButtonEnabled(True)
+        self.urlbar.setPlaceholderText("Search or enter URL")
+        self.urlbar.setClearButtonEnabled(False)  # 用自己的细「×」，不用系统方框叉
+        self.urlbar.setFixedHeight(36)
+        # 宽度在 resizeEvent 里按窗口宽度算：窗口宽时最多 720px，窄时按比例收
+        self.urlbar.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
         self.urlbar.textEdited.connect(self._on_urlbar_edited)
+        self._search_action = self.urlbar.addAction(
+            QIcon(), QLineEdit.ActionPosition.LeadingPosition
+        )
+        self._clear_action = self.urlbar.addAction(
+            QIcon(), QLineEdit.ActionPosition.TrailingPosition
+        )
+        self._clear_action.setToolTip("清空")
+        self._clear_action.triggered.connect(self.urlbar.clear)
+        self._clear_action.setVisible(False)
+        self.urlbar.textChanged.connect(
+            lambda text: self._clear_action.setVisible(bool(text))
+        )
         toolbar.addWidget(self.urlbar)
 
-        # 右侧：新标签 / 设置
-        self.new_tab_btn = QToolButton(toolbar)
-        self.new_tab_btn.setText("＋")
-        self.new_tab_btn.setToolTip("新建标签页 (Ctrl+T)")
-        self.new_tab_btn.setAutoRaise(True)
-        self.new_tab_btn.clicked.connect(lambda: self._new_tab())
-        toolbar.addWidget(self.new_tab_btn)
+        right_spacer = QWidget(toolbar)
+        right_spacer.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        toolbar.addWidget(right_spacer)
 
+        # 右侧只剩设置：新建标签页的「＋」已经搬到标签栏最后一个标签旁边
         self.settings_btn = QToolButton(toolbar)
+        self.settings_btn.setObjectName("settingsButton")
         self.settings_btn.setText("⚙")
         self.settings_btn.setToolTip("设置")
         self.settings_btn.setAutoRaise(True)
+        self.settings_btn.setFixedSize(34, 34)
         self.settings_btn.clicked.connect(self._open_settings)
         toolbar.addWidget(self.settings_btn)
 
@@ -168,6 +199,19 @@ class BrowserWindow(QMainWindow):
         tab = BrowserTab(self._ensure_profile(), self.stack, theme.window_bg(self.cfg["theme"]))
         self.stack.addWidget(tab)
         index = self.tab_bar.addTab("新标签页")
+        close_btn = QToolButton()
+        close_btn.setObjectName("tabCloseButton")
+        close_btn.setText("×")
+        close_btn.setToolTip("关闭标签页 (Ctrl+W)")
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setAutoRaise(True)
+        close_btn.setFixedSize(20, 20)
+        close_btn.clicked.connect(
+            lambda _checked=False, btn=close_btn: self._close_tab_by_button(btn)
+        )
+        self.tab_bar.setTabButton(
+            index, QTabBar.ButtonPosition.RightSide, close_btn
+        )
         self.tab_bar.setCurrentIndex(index)
 
         tab.title_changed.connect(self._on_tab_title)
@@ -179,6 +223,13 @@ class BrowserWindow(QMainWindow):
         # 新标签页把光标直接放进地址栏：打开就能打字（等这轮事件循环，
         # 否则网页视图创建/挂载时会把焦点抢走）。
         QTimer.singleShot(0, self._focus_urlbar)
+
+    def _close_tab_by_button(self, btn) -> None:
+        """Custom close button → find the tab it currently belongs to."""
+        for i in range(self.tab_bar.count()):
+            if self.tab_bar.tabButton(i, QTabBar.ButtonPosition.RightSide) is btn:
+                self._close_tab(i)
+                return
 
     def _close_tab(self, index: int):
         if index < 0 or index >= self.stack.count():
@@ -214,6 +265,7 @@ class BrowserWindow(QMainWindow):
         text = title if title else "新标签页"
         self.tab_bar.setTabText(index, text)
         self.tab_bar.setTabToolTip(index, text)
+        self.tab_strip.schedule_fit()
         if index == self.tab_bar.currentIndex():
             self.setWindowTitle(f"{text} — {APP_NAME}")
 
@@ -221,6 +273,7 @@ class BrowserWindow(QMainWindow):
         index = self.stack.indexOf(tab)
         if index >= 0:
             self.tab_bar.setTabIcon(index, icon)
+            self.tab_strip.schedule_fit()
 
     def _on_tab_url(self, tab, url: QUrl):
         if tab is not self._current_tab() or self._urlbar_editing:
@@ -236,8 +289,17 @@ class BrowserWindow(QMainWindow):
     def _on_tab_loading(self, tab, loading: bool):
         if tab is not self._current_tab():
             return
-        self.reload_btn.setVisible(not loading)
-        self.stop_btn.setVisible(loading)
+        style = self.style()
+        if loading:
+            self.reload_btn.setIcon(
+                style.standardIcon(QStyle.StandardPixmap.SP_BrowserStop)
+            )
+            self.reload_btn.setToolTip("停止 (Esc)")
+        else:
+            self.reload_btn.setIcon(
+                style.standardIcon(QStyle.StandardPixmap.SP_BrowserReload)
+            )
+            self.reload_btn.setToolTip("刷新 (F5 / Ctrl+R)")
         self._sync_nav_state(tab)
 
     def _on_current_changed(self, index: int):
@@ -245,7 +307,8 @@ class BrowserWindow(QMainWindow):
             return
         tab = self.stack.widget(index)
         self.stack.setCurrentIndex(index)
-        self._sync_nav_state(tab)
+        # 同一个按钮在「刷新 / 停止」之间切换，切标签时也要把它同步过来
+        self._on_tab_loading(tab, tab.is_loading())
         if not self._urlbar_editing:
             url = tab.view.url()
             if url.isLocalFile() or url.toString() == "about:blank":
@@ -259,13 +322,22 @@ class BrowserWindow(QMainWindow):
         history = view.history()
         self.back_btn.setEnabled(history.canGoBack())
         self.fwd_btn.setEnabled(history.canGoForward())
-        self.reload_btn.setEnabled(not tab.is_loading())
 
     # ==================================================================
     # 地址栏
     # ==================================================================
     def _on_urlbar_edited(self, _text: str):
         self._urlbar_editing = True
+
+    def _reload_or_stop(self):
+        tab = self._current_tab()
+        view = self._current_view()
+        if tab is None or view is None:
+            return
+        if tab.is_loading():
+            view.stop()
+        else:
+            view.reload()
 
     def _navigate(self):
         from .browser_tab import resolve_url
@@ -302,13 +374,6 @@ class BrowserWindow(QMainWindow):
         bind("Ctrl+0", lambda: self._set_zoom(1.0))
         for i in range(1, 9):
             bind(f"Ctrl+{i}", lambda i=i: self.tab_bar.setCurrentIndex(i - 1))
-
-        # 菜单项（Alt 显示菜单栏时也能用）
-        menu = self.menuBar().addMenu("&标签页")
-        act = QAction("新建标签页", self)
-        act.setShortcut(QKeySequence("Ctrl+T"))
-        act.triggered.connect(lambda: self._new_tab())
-        menu.addAction(act)
 
     def _focus_urlbar(self):
         self.urlbar.setFocus()
@@ -349,9 +414,23 @@ class BrowserWindow(QMainWindow):
         theme.apply_palette(app, self.cfg["theme"])
         qss = theme.build_qss(self.cfg["style"], self.cfg["theme"], self.cfg["font_size"])
         app.setStyleSheet(qss)
+        # 地址栏的放大镜 / 清除「×」跟着主题换颜色（和 Azen Search 的胶囊一致）
+        self._search_action.setIcon(theme.search_icon(self.cfg["theme"], 16))
+        self._clear_action.setIcon(theme.clear_icon(self.cfg["theme"], 14))
+        self.tab_strip.schedule_fit()
         # 网页底色跟着主题走，切浅色/深色时不会留一块旧颜色的白/黑底
         self._apply_page_background()
         self._reload_newtab_tabs()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "urlbar"):
+            self._sync_urlbar_width()
+
+    def _sync_urlbar_width(self):
+        """Capsule width: ~56% of the window, never wider than 720px."""
+        target = max(280, min(720, int(self.width() * 0.56)))
+        self.urlbar.setFixedWidth(target)
 
     def _apply_page_background(self):
         color = theme.window_bg(self.cfg["theme"])

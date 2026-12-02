@@ -1,8 +1,15 @@
-"""Azenium 主题系统：三种 UI 风格 × 深浅色，生成 Qt 样式表（QSS）与调色板。"""
+"""Azenium 主题系统：三种强调色风格 × 深浅色，生成 Qt 样式表（QSS）与调色板。
+
+v1.0.0 的界面基调是「极简」：
+- 标签栏和工具栏共用一个底色，没有分隔线、没有整条的工具栏色块
+- 标签是方块，无边框、无圆角；选中标签只是一块略亮的底色
+- 地址栏是 Azen Search 同款胶囊：左侧放大镜、半透明底、细边框
+"""
 
 from string import Template
 
-from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPalette, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication
 
 # ---------------------------------------------------------------------------
@@ -12,79 +19,62 @@ from PyQt6.QtWidgets import QApplication
 _DARK = {
     # 以 #202020 为基调的中性灰深色
     "window_bg": "#202020",
-    "toolbar_bg": "#262626",
-    "surface": "#2d2d2d",
-    "surface_hover": "#3a3a3a",
+    "chrome_bg": "#202020",
+    "surface": "#2c2c2c",
+    "surface_hover": "#383838",
     "text": "#e6e6e6",
     "text_dim": "#9f9f9f",
     "border": "#383838",
-    "urlbar_bg": "#282828",
-    "tab_active": "#2d2d2d",
-    "shadow": "rgba(0,0,0,0.45)",
+    "urlbar_bg": "rgba(255,255,255,0.055)",
+    "urlbar_border": "rgba(255,255,255,0.09)",
+    "urlbar_focus_bg": "rgba(255,255,255,0.075)",
+    "tab_active": "#2b2b2b",
+    "tab_hover": "rgba(255,255,255,0.05)",
 }
 
 _LIGHT = {
     "window_bg": "#f2f3f6",
-    "toolbar_bg": "#fafbfd",
+    "chrome_bg": "#f2f3f6",
     "surface": "#e7eaef",
     "surface_hover": "#dce0e6",
     "text": "#1b1e23",
     "text_dim": "#60666e",
     "border": "#d3d7dd",
-    "urlbar_bg": "#ffffff",
+    "urlbar_bg": "rgba(255,255,255,0.86)",
+    "urlbar_border": "rgba(0,0,0,0.10)",
+    "urlbar_focus_bg": "#ffffff",
     "tab_active": "#ffffff",
-    "shadow": "rgba(0,0,0,0.15)",
+    "tab_hover": "rgba(0,0,0,0.045)",
 }
 
 # ---------------------------------------------------------------------------
-# 三种风格的形状与主色
+# 三种风格：只保留强调色与按钮圆角的区别（标签统一是方块）
 # ---------------------------------------------------------------------------
 
 _STYLES = {
-    # 现代：直角利落、蓝色强调、选中标签顶部有一条色带
+    # 现代：冷蓝强调
     "modern": {
         "accent_dark": "#4d8dff",
         "accent_light": "#2f6fe4",
         "accent_soft_dark": "rgba(77,141,255,0.16)",
         "accent_soft_light": "rgba(47,111,228,0.13)",
-        "tab_radius": "6px",
         "btn_radius": "6px",
-        "urlbar_radius": "8px",
-        "tab_pad": "6px 14px",
-        "tab_selected_extra": "border-top: 2px solid $accent;",
-        "tab_base_extra": "border-top: 2px solid transparent;",
-        "toolbar_bottom": "1px solid $border",
-        "bold_selected": "font-weight: 500;",
     },
-    # 圆润：大圆角胶囊标签、柔和紫色、选中标签带淡彩底
+    # 圆润：柔和紫色强调，对话框/按钮更圆
     "rounded": {
         "accent_dark": "#9d7bff",
         "accent_light": "#6d4fd8",
         "accent_soft_dark": "rgba(157,123,255,0.20)",
         "accent_soft_light": "rgba(109,79,216,0.14)",
-        "tab_radius": "12px",
         "btn_radius": "10px",
-        "urlbar_radius": "14px",
-        "tab_pad": "6px 16px",
-        "tab_selected_extra": "background: $accent_soft; color: $accent;",
-        "tab_base_extra": "",
-        "toolbar_bottom": "1px solid $border",
-        "bold_selected": "font-weight: 600;",
     },
-    # 简洁：极扁、几乎无边框、选中标签仅加粗 + 下划线
+    # 简洁：中性灰强调，几乎不引入第二种颜色
     "minimal": {
         "accent_dark": "#9aa4b0",
         "accent_light": "#56606c",
         "accent_soft_dark": "rgba(154,164,176,0.16)",
         "accent_soft_light": "rgba(86,96,108,0.12)",
-        "tab_radius": "3px",
         "btn_radius": "4px",
-        "urlbar_radius": "6px",
-        "tab_pad": "6px 12px",
-        "tab_selected_extra": "border-bottom: 2px solid $accent;",
-        "tab_base_extra": "border-bottom: 2px solid transparent;",
-        "toolbar_bottom": "1px solid transparent",
-        "bold_selected": "font-weight: 600;",
     },
 }
 
@@ -102,13 +92,12 @@ QLabel[class="hint"] {
     color: $text_dim;
 }
 
-/* ---------- 工具栏 ---------- */
+/* ---------- 工具栏（和标签栏同色，没有分隔线） ---------- */
 QToolBar {
-    background: $toolbar_bg;
+    background: $chrome_bg;
     border: none;
-    border-bottom: $toolbar_bottom;
-    padding: 5px 8px;
-    spacing: 4px;
+    padding: 4px 8px;
+    spacing: 2px;
 }
 QToolButton {
     background: transparent;
@@ -127,57 +116,79 @@ QToolButton:disabled {
     color: $text_dim;
     background: transparent;
 }
+QToolButton#settingsButton {
+    font-size: 15px;
+    padding: 4px 8px;
+}
 
-/* ---------- 地址栏 ---------- */
+/* ---------- 地址栏：Azen Search 同款胶囊 ---------- */
 QLineEdit#urlbar {
     background: $urlbar_bg;
-    border: 1px solid $border;
-    border-radius: $urlbar_radius;
-    padding: 6px 14px;
+    border: 1px solid $urlbar_border;
+    border-radius: 18px;
+    padding: 0 12px;
     color: $text;
     selection-background-color: $accent;
     selection-color: $window_bg;
 }
+QLineEdit#urlbar:hover {
+    border: 1px solid $border;
+}
 QLineEdit#urlbar:focus {
+    background: $urlbar_focus_bg;
     border: 1px solid $accent;
 }
 
-/* ---------- 标签栏 ---------- */
+/* ---------- 标签栏：方块、无边框 ---------- */
 QTabBar {
-    background: $toolbar_bg;
+    background: $chrome_bg;
     border: none;
 }
 QTabBar::tab {
     background: transparent;
     color: $text_dim;
     border: none;
-    border-radius: $tab_radius;
-    padding: $tab_pad;
-    margin: 4px 2px;
-    $tab_base_extra
+    border-radius: 0;
+    padding: 8px 16px;
+    margin: 0;
 }
 QTabBar::tab:hover {
-    background: $surface;
+    background: $tab_hover;
+    color: $text;
 }
 QTabBar::tab:selected {
     background: $tab_active;
     color: $text;
-    $bold_selected
-    $tab_selected_extra
+}
+QToolButton#newTabButton {
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    color: $text_dim;
+    font-size: 17px;
+    padding: 0;
+}
+QToolButton#newTabButton:hover {
+    background: $tab_hover;
+    color: $text;
+}
+QToolButton#newTabButton:pressed {
+    background: $surface;
+}
+QToolButton#tabCloseButton {
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: $text_dim;
+    font-size: 14px;
+    padding: 0;
+}
+QToolButton#tabCloseButton:hover {
+    background: $surface_hover;
+    color: $text;
 }
 
 /* ---------- 菜单 ---------- */
-QMenuBar {
-    background: $toolbar_bg;
-    color: $text;
-}
-QMenuBar::item {
-    padding: 4px 10px;
-    border-radius: $btn_radius;
-}
-QMenuBar::item:selected {
-    background: $surface;
-}
 QMenu {
     background: $surface;
     color: $text;
@@ -280,9 +291,8 @@ QToolTip {
 def _resolve(template: str, values: dict, depth: int = 8) -> str:
     """递归替换：处理「值里再嵌套 $变量」的情况。
 
-    例如 rounded 风格的 tab_selected_extra 值是
-    "background: $accent_soft; color: $accent;"，一次性 substitute
-    不会展开这些内层变量，会留下非法 CSS。迭代替换直到没有 $ 残留。
+    例如 rounded 风格的 accent_soft 值本身可能带 rgba()，这里用迭代替换
+    直到没有 $ 残留，避免留下非法 CSS。
     """
     result = template
     for _ in range(depth):
@@ -301,6 +311,57 @@ def accent_color(style: str, theme: str) -> str:
     """当前风格/主题的主色（含 #，如 "#5170ff"）。"""
     s = _STYLES.get(style, _STYLES["modern"])
     return s["accent_dark"] if theme == "dark" else s["accent_light"]
+
+
+def search_icon(theme: str, size: int = 16) -> QIcon:
+    """画一个细线条放大镜（地址栏左侧），颜色跟随深浅色。
+
+    和内置新标签页里的 SVG 放大镜同一套比例（24 视图框、圆角线帽），
+    用 QPainter 现画，省得为两种主题各存一份图标文件。
+    """
+    color = (_LIGHT if theme == "light" else _DARK)["text_dim"]
+    scale = size / 24.0
+    pm = QPixmap(size * 2, size * 2)  # 2x，高分屏不糊
+    pm.setDevicePixelRatio(2.0)
+    pm.fill(Qt.GlobalColor.transparent)
+
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(color), 2.2 * scale)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    p.setPen(pen)
+    p.drawEllipse(QPointF(11 * scale, 11 * scale), 7 * scale, 7 * scale)
+    p.drawLine(
+        QPointF(16.5 * scale, 16.5 * scale),
+        QPointF(21 * scale, 21 * scale),
+    )
+    p.end()
+    return QIcon(pm)
+
+
+def clear_icon(theme: str, size: int = 14) -> QIcon:
+    """地址栏右侧的细「×」清除按钮（替代系统那枚方框叉）。"""
+    color = (_LIGHT if theme == "light" else _DARK)["text_dim"]
+    scale = size / 24.0
+    pm = QPixmap(size * 2, size * 2)
+    pm.setDevicePixelRatio(2.0)
+    pm.fill(Qt.GlobalColor.transparent)
+
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(color), 2.0 * scale)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    p.setPen(pen)
+    p.drawLine(
+        QPointF(7 * scale, 7 * scale),
+        QPointF(17 * scale, 17 * scale),
+    )
+    p.drawLine(
+        QPointF(17 * scale, 7 * scale),
+        QPointF(7 * scale, 17 * scale),
+    )
+    p.end()
+    return QIcon(pm)
 
 
 def build_qss(style: str, theme: str, font_size: int = 13) -> str:

@@ -20,9 +20,9 @@ from PyQt6.QtWidgets import (
 from . import profile as profile_store
 
 STYLE_INFO = {
-    "modern": "Sharp corners with a blue accent; selected tab has a top color bar",
-    "rounded": "Large-radius capsule tabs, soft purple accent, overall rounder look",
-    "minimal": "Ultra-flat, almost borderless; selected tab is underlined",
+    "modern": "Cool blue accent on a neutral grey chrome",
+    "rounded": "Soft purple accent with rounder buttons and dialogs",
+    "minimal": "Monochrome grey accent, the quietest of the three",
 }
 
 STYLE_NAMES = {
