@@ -9,10 +9,16 @@ Azen's first web browser — a lightweight multi-tab browser powered by the **Ch
 - **A genuinely minimal interface.** The redundant `标签页` menu bar is gone.
   Tabs are flat square blocks with no borders and no rounded corners, the
   toolbar and tab strip share the window colour (no divider lines), and the
-  address bar is now an **Azen Search-style capsule**: a magnifier on the left,
-  a translucent fill, a thin border and a fine `×` to clear it. The capsule
-  sits in the middle of the toolbar at up to 720 px instead of stretching
-  across the window.
+  address bar is a clean **rectangle** (10 px radius, Azen Search-inspired):
+  a magnifier on the left, a translucent fill, a thin border and a fine `×`
+  to clear it. It sits in the middle of the toolbar at up to 720 px instead
+  of stretching across the window.
+- **Websites see "Azenium", not "QtWebEngine".** The profile's user agent
+  replaces the `QtWebEngine/6.11.2` token with `Azenium/140.0.0.0` while
+  keeping `Chrome/140.0.0.0` for engine compatibility, so `navigator.userAgent`
+  and the HTTP header both carry the Azenium name. (Sites that use a fixed
+  browser database may still label the engine as Chrome 140 — they need to add
+  Azenium to their list before they can show the new name.)
 - **New tabs appear where Chrome puts them.** The `＋` button sits right after
   the last tab, not at the far right of the toolbar. When the tabs fill the
   strip it parks at the right end, so it never covers a tab. `Ctrl+T` and
@@ -59,7 +65,7 @@ address-bar focus.
 - **Minimal chrome**
   - No menu bar; square, borderless tabs and a quiet toolbar that blends into
     the window background
-  - Azen Search-style capsule address bar (magnifier, translucent fill, thin
+  - Rectangular address bar (10 px radius, magnifier, translucent fill, thin
     focus border) capped at 720 px and centred in the toolbar
   - One button doubles as reload and stop
 - **Multi-tab browsing**

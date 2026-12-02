@@ -18,9 +18,12 @@ pass it to every tab.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from PyQt6.QtWebEngineCore import QWebEngineProfile, QWebEngineSettings
+
+from . import APP_VERSION
 
 PROFILE_NAME = "Azenium"
 
@@ -41,9 +44,40 @@ HTTP_CACHE_PATH = CACHE_DIR / "cache"
 HTTP_CACHE_MB = 256
 
 
+def build_user_agent(default_ua: str) -> str:
+    """把 QtWebEngine 的默认 UA 改成 Azenium 的。
+
+    默认值是（Qt 6.11 / Chromium 140）：
+        Mozilla/5.0 (...) AppleWebKit/537.36 (KHTML, like Gecko)
+        QtWebEngine/6.11.2 Chrome/140.0.0.0 Safari/537.36
+
+    网站（包括 WhatIsMyBrowser 这类检测站）看到 QtWebEngine 就会把浏览器
+    标成「QtWebEngine 140」。这里把引擎令牌换成 Azenium，并保留 Chrome
+    令牌（网站靠它判断内核兼容性），得到：
+        ... Azenium/140.0.0.0 Chrome/140.0.0.0 Safari/537.36
+
+    注意：Azenium 版本取 Chromium 版本（140），所以检测站若认识自定义
+    Azenium 令牌，会显示「Azenium 140」；不认识时通常回落到 Chrome 140，
+    至少不再是 QtWebEngine。
+    """
+    chrome = re.search(r"Chrome/([\d.]+)", default_ua)
+    version = chrome.group(1) if chrome else APP_VERSION
+    ua = re.sub(r"QtWebEngine/[\d.]+", f"Azenium/{version}", default_ua)
+    if "Azenium/" not in ua:
+        # 万一上游换了 UA 格式，至少把 Azenium 塞到 Chrome 前面
+        if "Chrome/" in ua:
+            ua = ua.replace("Chrome/", f"Azenium/{version} Chrome/", 1)
+        else:
+            ua = f"{ua} Azenium/{version}".strip()
+    return ua
+
+
 def create_profile(parent=None) -> QWebEngineProfile:
     """Create the shared on-disk profile.  Call after QApplication exists."""
     profile = QWebEngineProfile(PROFILE_NAME, parent)
+
+    # 让网站看到 Azenium 而不是 QtWebEngine（Chrome 令牌保留给兼容性判断）
+    profile.setHttpUserAgent(build_user_agent(profile.httpUserAgent()))
 
     STORAGE_PATH.mkdir(parents=True, exist_ok=True)
     HTTP_CACHE_PATH.mkdir(parents=True, exist_ok=True)

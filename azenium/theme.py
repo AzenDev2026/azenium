@@ -3,7 +3,7 @@
 v1.0.0 的界面基调是「极简」：
 - 标签栏和工具栏共用一个底色，没有分隔线、没有整条的工具栏色块
 - 标签是方块，无边框、无圆角；选中标签只是一块略亮的底色
-- 地址栏是 Azen Search 同款胶囊：左侧放大镜、半透明底、细边框
+- 地址栏是长方形（10px 圆角）：左侧放大镜、半透明底、细边框
 """
 
 from string import Template
@@ -121,11 +121,11 @@ QToolButton#settingsButton {
     padding: 4px 8px;
 }
 
-/* ---------- 地址栏：Azen Search 同款胶囊 ---------- */
+/* ---------- 地址栏：长方形（Azen Search 网页版那种 10px 小圆角） ---------- */
 QLineEdit#urlbar {
     background: $urlbar_bg;
     border: 1px solid $urlbar_border;
-    border-radius: 18px;
+    border-radius: 10px;
     padding: 0 12px;
     color: $text;
     selection-background-color: $accent;

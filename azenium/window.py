@@ -119,14 +119,14 @@ class BrowserWindow(QMainWindow):
         self.reload_btn.clicked.connect(self._reload_or_stop)
 
         # 两个弹性空白夹住地址栏：地址栏最多 720px，宽窗口下居中，
-        # 像 Azen Search 的胶囊搜索框那样悬在中间，而不是拉满整条工具栏。
+        # 像 Azen Search 的搜索框那样悬在中间，而不是拉满整条工具栏。
         left_spacer = QWidget(toolbar)
         left_spacer.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         toolbar.addWidget(left_spacer)
 
-        # 地址栏：Azen Search 同款胶囊 —— 左侧放大镜、半透明底、细边框
+        # 地址栏：长方形（10px 小圆角）—— 左侧放大镜、半透明底、细边框
         self.urlbar = QLineEdit(toolbar)
         self.urlbar.setObjectName("urlbar")
         self.urlbar.setPlaceholderText("Search or enter URL")
@@ -414,7 +414,7 @@ class BrowserWindow(QMainWindow):
         theme.apply_palette(app, self.cfg["theme"])
         qss = theme.build_qss(self.cfg["style"], self.cfg["theme"], self.cfg["font_size"])
         app.setStyleSheet(qss)
-        # 地址栏的放大镜 / 清除「×」跟着主题换颜色（和 Azen Search 的胶囊一致）
+        # 地址栏的放大镜 / 清除「×」跟着主题换颜色
         self._search_action.setIcon(theme.search_icon(self.cfg["theme"], 16))
         self._clear_action.setIcon(theme.clear_icon(self.cfg["theme"], 14))
         self.tab_strip.schedule_fit()
@@ -428,7 +428,7 @@ class BrowserWindow(QMainWindow):
             self._sync_urlbar_width()
 
     def _sync_urlbar_width(self):
-        """Capsule width: ~56% of the window, never wider than 720px."""
+        """Address-bar width: ~56% of the window, never wider than 720px."""
         target = max(280, min(720, int(self.width() * 0.56)))
         self.urlbar.setFixedWidth(target)
 
